@@ -6,19 +6,30 @@ Local speech, language and phone tools for Linux. A Rust CLI with optional CPU i
 
 ## 一键安装
 
-适用于 Linux x86_64，已验证 Debian 12。需要 curl、GNU tar 和 sha256sum，无需 sudo 或编译。默认最简安装，包含 CLI 和离线号码库。
+[打开安装页，选择模式并复制命令](https://whobot-ai.github.io/whobot-ai-cli/) · [下载发行包](https://github.com/whobot-ai/whobot-ai-cli/releases/latest) · [查看安装脚本](install.sh)
+
+在 Linux x86_64 终端执行这一行。默认安装 CLI 和离线号码库，不下载 AI 权重，无需 sudo 或编译。
 
 ```sh
-curl -fsSL https://github.com/whobot-ai/whobot-ai-cli/releases/latest/download/install.sh | sh
+curl -fsSL https://whobot-ai.github.io/whobot-ai-cli/install | sh
 ```
 
-想在安装时配好 AI 功能，可以直接选以下一条命令。
+安装后可以立即试用。若当前终端找不到命令，按安装提示使用完整路径 `~/.local/bin/whobot-ai` 或重开终端。
 
 ```sh
-# 标准
-curl -fsSL https://github.com/whobot-ai/whobot-ai-cli/releases/latest/download/install.sh | sh -s -- standard
-# 完整
-curl -fsSL https://github.com/whobot-ai/whobot-ai-cli/releases/latest/download/install.sh | sh -s -- full
+whobot-ai phone 13800138000
+whobot-ai llm '你好'
+```
+
+首次在交互终端使用 AI 功能时，CLI 会显示缺少的权重大小。输入 `y` 安装本次需要的模型和运行时，完成后继续原命令。直接回车取消。离线模式、重定向、管道、HTTP 和 MCP 不自动下载，请提前运行 `whobot-ai setup` 并指定所需功能。
+
+### 安装时配好 AI
+
+```sh
+# 标准版
+curl -fsSL https://whobot-ai.github.io/whobot-ai-cli/install | sh -s -- standard
+# 完整版
+curl -fsSL https://whobot-ai.github.io/whobot-ai-cli/install | sh -s -- full
 ```
 
 | 模式 | 安装内容 | 模型总量 |
@@ -27,7 +38,9 @@ curl -fsSL https://github.com/whobot-ai/whobot-ai-cli/releases/latest/download/i
 | `standard` | 最简版 + SenseVoice 转写、Qwen3 0.6B 对话、Qwen3-TTS 0.6B 合成 | 1.30 GiB |
 | `full` | 标准版 + Qwen3 Embedding 0.6B 文本向量 | 1.90 GiB |
 
-每项 AI 功能只预装一个默认模型。表中未计运行时、号码库和临时文件。安装不会启动常驻服务，推理时仅加载所选模型。AI 运行时依赖 glibc、libstdc++、OpenSSL 3 和 libgomp。缺少系统 FFmpeg 时安装器通过 unzip 提取独立副本。
+每项 AI 功能只预装一个默认模型。表中未计运行时、号码库和临时文件。安装不会启动常驻服务，推理时仅加载所选模型。已验证 Debian 12。安装需要 curl、GNU tar、gzip、sha256sum 等基础工具。AI 运行时依赖 glibc、libstdc++、OpenSSL 3 和 libgomp。缺少系统 FFmpeg 时安装器通过 unzip 提取独立副本。
+
+### 加装、更新和卸载
 
 命令安装在 `~/.local/bin/whobot-ai`。如有需要，安装器会追加 PATH 到 Bash 或 Zsh 配置，重开终端生效。设置 `WHOBOT_NO_PATH=1` 可跳过。已有安装可以直接加装，切换到较小的模式会保留已下载文件。
 
@@ -35,33 +48,16 @@ curl -fsSL https://github.com/whobot-ai/whobot-ai-cli/releases/latest/download/i
 whobot-ai setup full --dry-run  # 预览清单，无需联网
 whobot-ai setup full            # 补齐四项功能
 whobot-ai setup asr             # 单独安装转写，也可选 llm、tts、embed
-whobot-ai models pull whisper   # 另选模型时按需下载
+whobot-ai setup whisper         # 单独安装 Whisper 和转写组件
+whobot-ai update                # 更新程序，保留已有模型
 whobot-ai uninstall             # 卸载一键安装版，保留模型和运行时
 ```
 
-## 从源码构建（可选）
-
-已验证 Debian 12 x86_64 和 Rust 1.98。请使用较新的 stable Rust、C++ 工具链、curl、tar、sha256sum。预编译运行时依赖 glibc、libstdc++、OpenSSL 3 和 libgomp。转写另需系统 FFmpeg。Python 仅用于可选测试。
+0.2.1 用户可重新运行一键安装命令升级。下载中断后重新运行相同的 setup 命令即可继续。若安装页无法访问，可以直接使用 GitHub Releases。
 
 ```sh
-git clone https://github.com/whobot-ai/whobot-ai-cli.git
-cd whobot-ai-cli
-cargo build --release --locked --bin whobot-ai
-export PATH="$PWD/target/release:$PATH"
-whobot-ai --help
-whobot-ai phone '+44 20 7946 0958' --json
-whobot-ai models list --disk
+curl -fsSL https://github.com/whobot-ai/whobot-ai-cli/releases/latest/download/install.sh | sh
 ```
-
-只安装需要的部分。以下命令均在仓库根目录执行。
-
-| 功能 | 运行时 | 默认模型或数据 |
-|---|---|---|
-| 中国大陆号码归属地 | 内置 | `scripts/phone-data.sh` |
-| 文件转写 | `cargo build --release --locked --features sherpa-onnx --bin whobot-asr` | `whobot-ai models pull sensevoice` |
-| 本地对话 | `scripts/runtime.sh llm` | `whobot-ai models pull qwen3` |
-| 语音合成 | `scripts/runtime.sh tts` | `whobot-ai models pull qwen3-tts-0.6b` |
-| 文本向量 | `scripts/runtime.sh embed`，需 g++ | `whobot-ai models pull qwen3-embedding` |
 
 ## 手机号与 CSV
 
@@ -134,3 +130,27 @@ cargo clippy --locked --release --features sherpa-onnx --all-targets -- -D warni
 ```
 
 代码采用 [Apache-2.0](LICENSE)。模型、号码库和原生依赖各自授权，见 [第三方说明](THIRD_PARTY.md)。仓库不含权重、录音、客户名单或号码数据库。
+
+## 从源码构建（可选）
+
+已验证 Debian 12 x86_64 和 Rust 1.98。请使用较新的 stable Rust、C++ 工具链、curl、tar、sha256sum。预编译运行时依赖 glibc、libstdc++、OpenSSL 3 和 libgomp。转写另需系统 FFmpeg。Python 仅用于可选测试。
+
+```sh
+git clone https://github.com/whobot-ai/whobot-ai-cli.git
+cd whobot-ai-cli
+cargo build --release --locked --bin whobot-ai
+export PATH="$PWD/target/release:$PATH"
+whobot-ai --help
+whobot-ai phone '+44 20 7946 0958' --json
+whobot-ai models list --disk
+```
+
+只安装需要的部分。以下命令均在仓库根目录执行。
+
+| 功能 | 运行时 | 默认模型或数据 |
+|---|---|---|
+| 中国大陆号码归属地 | 内置 | `scripts/phone-data.sh` |
+| 文件转写 | `cargo build --release --locked --features sherpa-onnx --bin whobot-asr` | `whobot-ai models pull sensevoice` |
+| 本地对话 | `scripts/runtime.sh llm` | `whobot-ai models pull qwen3` |
+| 语音合成 | `scripts/runtime.sh tts` | `whobot-ai models pull qwen3-tts-0.6b` |
+| 文本向量 | `scripts/runtime.sh embed`，需 g++ | `whobot-ai models pull qwen3-embedding` |
