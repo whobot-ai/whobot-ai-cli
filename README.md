@@ -49,11 +49,18 @@ whobot-ai setup full --dry-run  # 预览清单，无需联网
 whobot-ai setup full            # 补齐四项功能
 whobot-ai setup asr             # 单独安装转写，也可选 llm、tts、embed
 whobot-ai setup whisper         # 单独安装 Whisper 和转写组件
-whobot-ai update                # 更新程序，保留已有模型
+whobot-ai update --check        # 只检查版本
+whobot-ai update                # 有新版才安装，保留已有模型
+whobot-ai update --auto status  # 查看自动更新设置
+whobot-ai update --auto off     # 关闭自动更新，改为 on 可重新开启
 whobot-ai uninstall             # 卸载一键安装版，保留模型和运行时
 ```
 
-0.2.1 用户可重新运行一键安装命令升级。下载中断后重新运行相同的 setup 命令即可继续。若安装页无法访问，可以直接使用 GitHub Releases。
+**一键安装版从 v0.2.3 起默认开启自动更新。** 在交互终端成功使用 phone、asr、llm、tts、embed 或 doctor 后，CLI 最多每 24 小时在后台检查一次 GitHub 稳定版。发现新版时先校验安装脚本和程序包，再安装到当前用户目录，下次运行生效。没有常驻服务，未使用 CLI 时不会定时联网。更新保留模型、运行时和自动更新设置。
+
+离线查号和推理本身无需联网。如需完全避免后台检查，请执行 `whobot-ai update --auto off`，或单次使用 `whobot-ai --offline phone 13800138000`。管道、重定向、HTTP、MCP 和基准测试均不触发后台检查。检查只请求 GitHub 公开发布信息，不上传号码、音频或提示词。手动检查和更新不受每日频率限制。网络异常时可直接运行 `whobot-ai update` 查看错误并重试。
+
+0.2.2 用户运行一次 `whobot-ai update` 即可升级。0.2.1 用户可重新运行一键安装命令升级。下载中断后重新运行相同的 setup 命令即可继续。若安装页无法访问，可以直接使用 GitHub Releases。
 
 ```sh
 curl -fsSL https://github.com/whobot-ai/whobot-ai-cli/releases/latest/download/install.sh | sh

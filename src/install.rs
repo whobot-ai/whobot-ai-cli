@@ -111,6 +111,8 @@ pub fn setup(mode: &str, dry_run: bool) -> Result<()> {
 pub fn manage_install(mode: &str) -> Result<()> {
     let exe = std::env::current_exe()?;
     let dir = exe.parent().context("找不到安装目录")?;
+    let lock = std::fs::File::open(dir)?;
+    lock.try_lock().context("正在安装或更新，请稍后重试")?;
     let script = dir.join("scripts/setup.sh");
     ensure!(
         dir.join(".whobot-managed").is_file() && script.is_file(),

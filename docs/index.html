@@ -27,6 +27,11 @@
 <li><span>向量</span><code>whobot-ai embed '北京欢迎你'</code></li></ul>
 <small>如果提示找不到命令，重开终端或使用 <code>~/.local/bin/whobot-ai</code>。安装需要 curl、GNU tar 和 sha256sum。已验证 Debian 12。</small>
 </main>
+<h2>更新程序</h2>
+<p>一键安装版在交互使用后默认每天最多检查一次，发现新版会在后台更新。模型保留，下次运行生效。</p>
+<ul><li><span>检查</span><code>whobot-ai update --check</code></li>
+<li><span>更新</span><code>whobot-ai update</code></li>
+<li><span>关闭</span><code>whobot-ai update --auto off</code></li></ul>
 <footer><a href="https://github.com/whobot-ai/whobot-ai-cli#readme">使用指南</a><a href="https://github.com/whobot-ai/whobot-ai-cli/releases/latest/download/install.sh">查看安装脚本</a><span>Apache-2.0 · WhoBot AI</span></footer>
 <script>
 const cmd=document.querySelector('#cmd'), copy=document.querySelector('#copy'), note=document.querySelector('#note'), base=cmd.textContent;

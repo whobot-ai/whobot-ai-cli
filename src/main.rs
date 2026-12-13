@@ -4,6 +4,7 @@ mod install;
 mod phone;
 mod service;
 mod store;
+mod update;
 use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand};
 use std::{
@@ -47,7 +48,7 @@ enum Task {
         dry_run: bool,
     },
     /// 更新一键安装版，保留已有模型
-    Update,
+    Update(update::Options),
     /// Remove the managed CLI, preserving models and runtime data
     Uninstall,
     /// Offline number lookup
@@ -168,15 +169,22 @@ fn main() -> Result<()> {
             std::thread::available_parallelism().map_or(1, |x| x.get().min(4) as u32)
         })
         .to_string();
+    let auto = !args.offline
+        && matches!(
+            &args.cmd,
+            Task::Phone(_)
+                | Task::Asr { .. }
+                | Task::Llm { .. }
+                | Task::Tts { .. }
+                | Task::Embed { .. }
+                | Task::Doctor
+        );
     match args.cmd {
         Task::Setup { mode, dry_run } => {
             ensure!(dry_run || !args.offline, "--offline 禁止安装组件");
             install::setup(&mode, dry_run)?;
         }
-        Task::Update => {
-            ensure!(!args.offline, "--offline 禁止更新");
-            install::manage_install("update")?;
-        }
+        Task::Update(opt) => update::run(opt, args.offline)?,
         Task::Uninstall => install::manage_install("uninstall")?,
         Task::Phone(opt) => phone::run(opt)?,
         Task::Bench(opt) => bench::run(opt, &threads)?,
@@ -447,5 +455,8 @@ fn main() -> Result<()> {
         }
     }
     io::stdout().flush()?;
+    if auto {
+        update::schedule();
+    }
     Ok(())
 }

@@ -33,7 +33,7 @@ main() {
   fi
   tmp=$(mktemp -d "$HOME/.local/lib/whobot.XXXXXX")
   trap 'rm -rf "$tmp"' EXIT
-  base=https://github.com/whobot-ai/whobot-ai-cli/releases/download/v0.2.2
+  base=https://github.com/whobot-ai/whobot-ai-cli/releases/download/v0.2.3
   pkg=whobot-ai-linux-x64.tar.gz
   echo "正在安装 WhoBot AI · $mode"
   for item in SHA256SUMS "$pkg"; do

@@ -9,7 +9,7 @@ install_speech() {
       if [ -n "${WHOBOT_DIST_DIR:-}" ]; then
         cp "$WHOBOT_DIST_DIR/$pkg" "$tmp/$pkg"
       else
-        curl --proto '=https' -fsSL --retry 2 "https://github.com/whobot-ai/whobot-ai-cli/releases/download/v0.2.2/$pkg" -o "$tmp/$pkg"
+        curl --proto '=https' -fsSL --retry 2 "https://github.com/whobot-ai/whobot-ai-cli/releases/download/v0.2.3/$pkg" -o "$tmp/$pkg"
       fi
       (cd "$tmp"; sha256sum -c "$dir/scripts/archive.sha256")
       tar xzf "$tmp/$pkg" -C "$tmp" whobot-asr
@@ -24,13 +24,6 @@ if [ "$1" = refresh-asr ]; then
   exit 0
 fi
 [ "$dir" = "$(realpath "$HOME/.local/lib/whobot-ai")" ] && [ -f "$dir/.whobot-managed" ] || exit 1
-if [ "$1" = update ]; then
-  tmp=$(mktemp -d "$HOME/.local/lib/whobot-update.XXXXXX")
-  trap 'rm -rf "$tmp"' EXIT
-  curl --proto '=https' --connect-timeout 10 -fsSL --retry 2 https://github.com/whobot-ai/whobot-ai-cli/releases/latest/download/install.sh -o "$tmp/install.sh"
-  sh "$tmp/install.sh"
-  exit 0
-fi
 if [ "$1" = uninstall ]; then
   if [ "$(readlink "$bin" || true)" = "$HOME/.local/lib/whobot-ai/whobot-ai" ]; then unlink "$bin"; fi
   for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"; do
@@ -38,7 +31,7 @@ if [ "$1" = uninstall ]; then
       sed -i --follow-symlinks '/^export PATH="\$HOME\/\.local\/bin:\$PATH" # whobot-ai$/d' "$rc"
     fi
   done
-  (cd "$dir"; rm -f whobot-ai whobot-asr ffmpeg phone.dat .whobot-managed LICENSE THIRD_PARTY.md NOTICES scripts/setup.sh scripts/runtime.sh scripts/phone-data.sh scripts/asr.sha256 scripts/archive.sha256 scripts/LLAMA-LICENSE scripts/tts-cpu/libmtmd.so.1 scripts/embed-cpu/llama-embedding
+  (cd "$dir"; rm -f whobot-ai whobot-asr ffmpeg phone.dat .update-check .auto-update-off .whobot-managed LICENSE THIRD_PARTY.md NOTICES scripts/setup.sh scripts/runtime.sh scripts/phone-data.sh scripts/asr.sha256 scripts/archive.sha256 scripts/LLAMA-LICENSE scripts/tts-cpu/libmtmd.so.1 scripts/embed-cpu/llama-embedding
    rmdir scripts/tts-cpu scripts/embed-cpu scripts 2>/dev/null || :)
   rmdir "$dir" 2>/dev/null || :
   echo '已卸载 CLI，保留模型和运行时。'
