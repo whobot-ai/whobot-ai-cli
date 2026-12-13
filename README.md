@@ -21,7 +21,31 @@ whobot-ai phone 13800138000
 whobot-ai llm '你好'
 ```
 
-首次在交互终端使用 AI 功能时，CLI 会显示缺少的权重大小。输入 `y` 安装本次需要的模型和运行时，完成后继续原命令。直接回车取消。离线模式、重定向、管道、HTTP 和 MCP 不自动下载，请提前运行 `whobot-ai setup` 并指定所需功能。
+首次在交互终端使用 AI 功能时，CLI 会显示缺少的权重大小。输入 `y` 安装本次需要的模型和运行时，完成后继续原命令。直接回车取消。离线模式、重定向、管道、HTTP 和 MCP 不自动下载模型，请提前运行 `whobot-ai setup` 并指定所需功能。
+
+### 使用包管理器
+
+Linux x86_64、glibc 2.34 及以上。选择一种方式即可。Python 包要求 Python 3.9 及以上，pip 用户建议在虚拟环境中安装。
+
+| 渠道 | 安装命令 |
+|---|---|
+| uv | `uv tool install whobot-ai` |
+| pip | `pip install whobot-ai` |
+| pipx | `pipx install whobot-ai` |
+| Homebrew | `brew install whobot-ai/tap/whobot-ai` |
+| mise | `mise use -g 'github:whobot-ai/whobot-ai-cli[matching=whobot-ai-linux]@0.2.4'` |
+| npm | `npm i -g https://github.com/whobot-ai/whobot-ai-cli/releases/download/v0.2.4/whobot-ai-0.2.4.tgz` |
+
+也可临时试用，下面两条命令任选一条。
+
+```sh
+uvx whobot-ai --version
+npx -y https://github.com/whobot-ai/whobot-ai-cli/releases/download/v0.2.4/whobot-ai-0.2.4.tgz --version
+```
+
+[PyPI](https://pypi.org/project/whobot-ai/) 提供 pip、uv、uvx 和 pipx 安装。[Homebrew Tap](https://github.com/whobot-ai/homebrew-tap) 提供 Linux 配方。mise 从 GitHub 安装指定版本。npm 和 npx 使用 GitHub Release 的预编译包，暂未在 npm 注册表发布。
+
+包管理器版第一次在线运行 phone 时下载并校验号码库。准备离线使用可先执行 `whobot-ai setup phone`。首次使用 AI 功能时可按提示安装，或执行 `whobot-ai setup standard`、`whobot-ai setup full`。模型和运行时在各渠道间共享。升级和卸载请使用原包管理器，例如 `uv tool upgrade whobot-ai` 或 `pip install -U whobot-ai`。
 
 ### 安装时配好 AI
 
