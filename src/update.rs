@@ -28,6 +28,10 @@ pub struct Options {
 }
 
 fn managed() -> Result<PathBuf> {
+    ensure!(
+        !crate::install::packaged(&std::env::current_exe()?),
+        "请使用原包管理器更新 whobot-ai"
+    );
     let home = std::env::var_os("HOME").context("缺少 HOME")?;
     let dir = PathBuf::from(home)
         .join(".local/lib/whobot-ai")

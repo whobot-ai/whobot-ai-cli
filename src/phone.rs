@@ -9,8 +9,9 @@ use std::{
 fn database() -> Result<File> {
     let path = std::env::var_os("WHOBOT_PHONE_DB")
         .map(PathBuf::from)
-        .unwrap_or(std::env::current_exe()?.with_file_name("phone.dat"));
-    File::open(path).context("需要 phone.dat，请运行 scripts/phone-data.sh")
+        .unwrap_or(crate::install::asset("phone.dat")?);
+    File::open(path)
+        .context("需要 phone.dat，请运行 whobot-ai setup phone，源码版运行 scripts/phone-data.sh")
 }
 fn lookup(prefix: u32) -> Result<Option<(String, String, String)>> {
     let mut file = database()?;

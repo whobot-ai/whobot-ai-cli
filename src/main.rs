@@ -126,10 +126,10 @@ fn input(s: Option<String>) -> Result<String> {
 }
 fn runtime(root: &Path, name: &str) -> Command {
     if name == "ffmpeg"
-        && let Ok(exe) = std::env::current_exe()
-        && exe.with_file_name(name).is_file()
+        && let Ok(file) = install::asset(name)
+        && file.is_file()
     {
-        return Command::new(exe.with_file_name(name));
+        return Command::new(file);
     }
     let p = root.join("runtime").join(name);
     if p.exists() {
@@ -186,7 +186,16 @@ fn main() -> Result<()> {
         }
         Task::Update(opt) => update::run(opt, args.offline)?,
         Task::Uninstall => install::manage_install("uninstall")?,
-        Task::Phone(opt) => phone::run(opt)?,
+        Task::Phone(opt) => {
+            if !args.offline
+                && std::env::var_os("WHOBOT_PHONE_DB").is_none()
+                && install::packaged(&std::env::current_exe()?)
+                && !install::asset("phone.dat")?.is_file()
+            {
+                install::manage_install("phone")?;
+            }
+            phone::run(opt)?;
+        }
         Task::Bench(opt) => bench::run(opt, &threads)?,
         Task::Serve { port } => service::http(port, &threads)?,
         Task::Mcp => service::mcp(&threads)?,
@@ -217,12 +226,7 @@ fn main() -> Result<()> {
         Task::Doctor => {
             let root = store::home()?;
             println!("home: {}\nthreads: {threads}", root.display());
-            println!(
-                "whobot-asr: {}",
-                std::env::current_exe()?
-                    .with_file_name("whobot-asr")
-                    .exists()
-            );
+            println!("whobot-asr: {}", install::asset("whobot-asr")?.exists());
             for name in ["ffmpeg", "llama-completion", "llama-tts", "llama-embedding"] {
                 println!(
                     "{name}: {}",
@@ -254,7 +258,7 @@ fn main() -> Result<()> {
             let root = store::home()?;
             install::prepare(&root, &model, args.offline)?;
             files(&root, &model)?;
-            let mut cmd = Command::new(std::env::current_exe()?.with_file_name("whobot-asr"));
+            let mut cmd = Command::new(install::asset("whobot-asr")?);
             cmd.arg(root.join("models").join(&model))
                 .arg(&model)
                 .arg(file)
@@ -397,7 +401,7 @@ fn main() -> Result<()> {
             let ok = if model == "melo" {
                 ensure!(seed.is_none(), "--seed 仅限 Qwen3-TTS");
                 ensure!(matches!(language.as_str(), "zh" | "en"), "Melo 支持 zh/en");
-                Command::new(std::env::current_exe()?.with_file_name("whobot-asr"))
+                Command::new(install::asset("whobot-asr")?)
                     .arg(root.join("models/melo"))
                     .arg("melo")
                     .arg(&output)
