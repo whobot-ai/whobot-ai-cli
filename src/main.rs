@@ -89,7 +89,7 @@ enum Task {
     Tts {
         #[arg(short,long,default_value=TTS,value_parser=["qwen3-tts-0.6b","qwen3-tts","melo"])]
         model: String,
-        /// Qwen3-TTS sampling seed (default 42)
+        /// Qwen3-TTS sampling seed (42, or 43 for very short Chinese 0.6B prompts)
         #[arg(long)]
         seed: Option<u32>,
         text: Option<String>,
@@ -421,6 +421,13 @@ fn main() -> Result<()> {
                     .status()
                     .context("请安装 whobot-asr")?
             } else {
+                // Seed 42 can exhaust the context on short greetings such as “你好。”.
+                let default_seed =
+                    if model == TTS && language == "zh" && text.trim().chars().count() <= 4 {
+                        43
+                    } else {
+                        42
+                    };
                 runtime(&root, "llama-tts")
                     .arg("-m")
                     .arg(&paths[0])
@@ -428,7 +435,7 @@ fn main() -> Result<()> {
                     .arg(&paths[1])
                     .args([
                         "-s",
-                        &seed.unwrap_or(42).to_string(),
+                        &seed.unwrap_or(default_seed).to_string(),
                         "-fit",
                         "off",
                         "--no-repack",

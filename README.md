@@ -98,7 +98,7 @@ whobot-ai embed '北京欢迎你'
 
 ASR 默认 SenseVoice，另支持 funasr、whisper（Tiny）、cohere-nano、cohere。用 --language en 指定英文。音频在低能量位置分块，跨块可能丢字，输出纯文本。对话默认 Qwen3 0.6B Q4，qwen3-1.7b 为可选权重。使用 /exit 退出，多轮历史仅在内存里，每轮重新启动推理。上下文为 4096 token，长文本需分段。--perf 可输出原生计时。
 
-TTS 默认 Qwen3-TTS 0.6B Base，输出 24 kHz WAV。一键安装版已包含 CPU 优化。源码用户若需优化 CPU 占用，安装 CMake、make、g++ 和 patch 后执行 `scripts/build-tts-cpu.sh`，该步骤只重建音频库。--seed 默认 42。音色由 Base 模型生成，未提供固定音色选择。为兼容旧版，`-m qwen3-tts` 仍为 1.7B Base。低内存电脑也可以复用 whobot-asr 组件，运行 `whobot-ai models pull melo` 后使用 `whobot-ai tts -m melo '你好'`。
+TTS 默认 Qwen3-TTS 0.6B Base，输出 24 kHz WAV。一键安装版已包含 CPU 优化。源码用户若需优化 CPU 占用，安装 CMake、make、g++ 和 patch 后执行 `scripts/build-tts-cpu.sh`，该步骤只重建音频库。默认种子为 42，0.6B 的极短中文输入（含标点不超过 4 个字符）用 43。若出现持续生成或合成失败，可用 `--seed` 更换种子。音色由 Base 模型生成，未提供固定音色选择。为兼容旧版，`-m qwen3-tts` 仍为 1.7B Base。低内存电脑也可以复用 whobot-asr 组件，运行 `whobot-ai models pull melo` 后使用 `whobot-ai tts -m melo '你好'`。
 
 ## HTTP 和 MCP
 
