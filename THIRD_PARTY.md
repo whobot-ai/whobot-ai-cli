@@ -3,7 +3,7 @@
 本项目的 Apache-2.0 许可证仅覆盖自有代码。源码包不包含预训练权重、号码数据或预编译推理引擎。Cargo.lock 列出 Rust 依赖及版本。正式再分发前请复核各组件的许可与声明。
 
 - 号码查询使用 [phonenumber](https://crates.io/crates/phonenumber) 和 [ls0f/phone](https://github.com/ls0f/phone/tree/bfbfe19cfe5024616a28327e81178d289bc7720d)。phone.dat 独立下载，未确认其再分发许可。
-- 语音组件使用 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/tree/v1.13.8) 和 [ONNX Runtime](https://github.com/microsoft/onnxruntime)。系统 [FFmpeg](https://ffmpeg.org/) 单独安装。
+- 语音组件使用 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/tree/v1.13.8) 和 [ONNX Runtime](https://github.com/microsoft/onnxruntime)。优先使用系统 [FFmpeg](https://ffmpeg.org/)，缺失时一键安装脚本从 [imageio-ffmpeg 0.6.0](https://pypi.org/project/imageio-ffmpeg/0.6.0/) 下载并提取。
 - 对话、向量与 Qwen3-TTS 使用 [llama.cpp b13171](https://github.com/ggml-org/llama.cpp/releases/tag/b13171) 的 Linux x64 CPU 构建。运行时脚本保留上游 LICENSE。scripts/tts-cpu.patch 是基于 b13171 的可选修改，相关 MIT 声明见 scripts/LLAMA-LICENSE。
 - 模型下载清单 models.json 按文件列出名称、字节数、SHA-256、含版本号的来源 URL。部分为社区转换件，版本和上游原始权重的行为可能有差异。
 

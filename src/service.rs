@@ -10,7 +10,7 @@ use std::{
 use tiny_http::{Header, Method, Request, Response, Server};
 
 const LIMIT: usize = 25 * 1024 * 1024;
-const EMB: &str = "qwen3-embedding";
+pub(crate) const EMB: &str = "qwen3-embedding";
 fn req<'a>(v: &'a V, k: &str) -> Result<&'a str> {
     v[k].as_str()
         .filter(|x| !x.trim().is_empty())

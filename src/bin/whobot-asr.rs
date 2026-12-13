@@ -116,24 +116,29 @@ fn main() -> Result<()> {
     }
     let rec = OfflineRecognizer::create(&c).context("cannot load model")?;
     let pipe = a.file == std::path::Path::new("-");
-    let mut decoder = Command::new("ffmpeg")
-        .args([
-            "-nostdin",
-            "-v",
-            "error",
-            "-protocol_whitelist",
-            if pipe { "pipe" } else { "file,pipe" },
-            "-i",
-        ])
-        .arg(if pipe {
-            PathBuf::from("pipe:0")
-        } else {
-            a.file.canonicalize()?
-        })
-        .args(["-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1"])
-        .stdout(Stdio::piped())
-        .spawn()
-        .context("install ffmpeg")?;
+    let local = std::env::current_exe()?.with_file_name("ffmpeg");
+    let mut decoder = Command::new(if local.is_file() {
+        local
+    } else {
+        PathBuf::from("ffmpeg")
+    })
+    .args([
+        "-nostdin",
+        "-v",
+        "error",
+        "-protocol_whitelist",
+        if pipe { "pipe" } else { "file,pipe" },
+        "-i",
+    ])
+    .arg(if pipe {
+        PathBuf::from("pipe:0")
+    } else {
+        a.file.canonicalize()?
+    })
+    .args(["-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1"])
+    .stdout(Stdio::piped())
+    .spawn()
+    .context("install ffmpeg")?;
     let mut reader = decoder.stdout.take().unwrap();
     let mut buf = vec![0u8; 24 * 16000 * 2];
     let mut seen = false;

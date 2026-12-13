@@ -4,7 +4,42 @@ Local speech, language and phone tools for Linux. A Rust CLI with optional CPU i
 
 [WhoBot](https://www.whobot.com/) 提供的本地命令行工具。可以整理手机号名单、转写录音、合成语音、对话和生成文本向量。安装主程序不下载模型。按需安装运行时和权重，推理在本机完成，不要求注册或使用 GPU。
 
-## 快速开始
+## 一键安装
+
+适用于 Linux x86_64，已验证 Debian 12。需要 curl、GNU tar 和 sha256sum，无需 sudo 或编译。默认最简安装，包含 CLI 和离线号码库。
+
+```sh
+curl -fsSL https://github.com/whobot-ai/whobot-ai-cli/releases/latest/download/install.sh | sh
+```
+
+想在安装时配好 AI 功能，可以直接选以下一条命令。
+
+```sh
+# 标准
+curl -fsSL https://github.com/whobot-ai/whobot-ai-cli/releases/latest/download/install.sh | sh -s -- standard
+# 完整
+curl -fsSL https://github.com/whobot-ai/whobot-ai-cli/releases/latest/download/install.sh | sh -s -- full
+```
+
+| 模式 | 安装内容 | 模型总量 |
+|---|---|---:|
+| `minimal`（默认） | 手机号查询、CSV 工具 | 0 |
+| `standard` | 最简版 + SenseVoice 转写、Qwen3 0.6B 对话、Qwen3-TTS 0.6B 合成 | 1.30 GiB |
+| `full` | 标准版 + Qwen3 Embedding 0.6B 文本向量 | 1.90 GiB |
+
+每项 AI 功能只预装一个默认模型。表中未计运行时、号码库和临时文件。安装不会启动常驻服务，推理时仅加载所选模型。AI 运行时依赖 glibc、libstdc++、OpenSSL 3 和 libgomp。缺少系统 FFmpeg 时安装器通过 unzip 提取独立副本。
+
+命令安装在 `~/.local/bin/whobot-ai`。如有需要，安装器会追加 PATH 到 Bash 或 Zsh 配置，重开终端生效。设置 `WHOBOT_NO_PATH=1` 可跳过。已有安装可以直接加装，切换到较小的模式会保留已下载文件。
+
+```sh
+whobot-ai setup full --dry-run  # 预览清单，无需联网
+whobot-ai setup full            # 补齐四项功能
+whobot-ai setup asr             # 单独安装转写，也可选 llm、tts、embed
+whobot-ai models pull whisper   # 另选模型时按需下载
+whobot-ai uninstall             # 卸载一键安装版，保留模型和运行时
+```
+
+## 从源码构建（可选）
 
 已验证 Debian 12 x86_64 和 Rust 1.98。请使用较新的 stable Rust、C++ 工具链、curl、tar、sha256sum。预编译运行时依赖 glibc、libstdc++、OpenSSL 3 和 libgomp。转写另需系统 FFmpeg。Python 仅用于可选测试。
 
@@ -31,7 +66,6 @@ whobot-ai models list --disk
 ## 手机号与 CSV
 
 ```sh
-scripts/phone-data.sh
 whobot-ai phone 13800138000
 whobot-ai phone '020 7946 0958' --region GB --json
 printf 'name,phone\nAlice,13800138000\nBob,+86 13800138000\n' > demo.csv
@@ -64,7 +98,7 @@ whobot-ai embed '北京欢迎你'
 
 ASR 默认 SenseVoice，另支持 funasr、whisper（Tiny）、cohere-nano、cohere。用 --language en 指定英文。音频在低能量位置分块，跨块可能丢字，输出纯文本。对话默认 Qwen3 0.6B Q4，qwen3-1.7b 为可选权重。使用 /exit 退出，多轮历史仅在内存里，每轮重新启动推理。上下文为 4096 token，长文本需分段。--perf 可输出原生计时。
 
-TTS 默认 Qwen3-TTS 0.6B Base，输出 24 kHz WAV。若需优化 CPU 占用，安装 CMake、make、g++ 和 patch 后执行 `scripts/build-tts-cpu.sh`，该步骤只重建音频库。--seed 默认 42。音色由 Base 模型生成，未提供固定音色选择。为兼容旧版，`-m qwen3-tts` 仍为 1.7B Base。低内存电脑也可以复用 whobot-asr 组件，运行 `whobot-ai models pull melo` 后使用 `whobot-ai tts -m melo '你好'`。
+TTS 默认 Qwen3-TTS 0.6B Base，输出 24 kHz WAV。一键安装版已包含 CPU 优化。源码用户若需优化 CPU 占用，安装 CMake、make、g++ 和 patch 后执行 `scripts/build-tts-cpu.sh`，该步骤只重建音频库。--seed 默认 42。音色由 Base 模型生成，未提供固定音色选择。为兼容旧版，`-m qwen3-tts` 仍为 1.7B Base。低内存电脑也可以复用 whobot-asr 组件，运行 `whobot-ai models pull melo` 后使用 `whobot-ai tts -m melo '你好'`。
 
 ## HTTP 和 MCP
 

@@ -11,6 +11,9 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
+const ASR: &str = "sensevoice";
+const LLM: &str = "qwen3";
+const TTS: &str = "qwen3-tts-0.6b";
 #[derive(Parser)]
 #[command(version, about = "WhoBot AI · local CPU tools")]
 struct Cli {
@@ -25,6 +28,16 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Task {
+    /// Install a preset or add one capability and its default model
+    Setup {
+        #[arg(default_value="minimal",value_parser=["minimal","standard","full","phone","asr","llm","tts","embed","melo"])]
+        mode: String,
+        /// Print the model plan without downloading or installing
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Remove the managed CLI, preserving models and runtime data
+    Uninstall,
     /// Offline number lookup
     Phone(phone::Options),
     /// Measure end-to-end time using installed models
@@ -51,7 +64,7 @@ enum Task {
     /// Transcribe local media via ffmpeg
     Asr {
         file: PathBuf,
-        #[arg(short,long,default_value="sensevoice",value_parser=["sensevoice","funasr","whisper","cohere","cohere-nano"])]
+        #[arg(short,long,default_value=ASR,value_parser=["sensevoice","funasr","whisper","cohere","cohere-nano"])]
         model: String,
         #[arg(short, long, default_value = "zh")]
         language: String,
@@ -65,7 +78,7 @@ enum Task {
         text: Option<String>,
         #[arg(long)]
         prompt: Option<String>,
-        #[arg(short,long,default_value="qwen3",value_parser=["qwen3","qwen3-1.7b"])]
+        #[arg(short,long,default_value=LLM,value_parser=["qwen3","qwen3-1.7b"])]
         model: String,
         #[arg(short='n',long,default_value="256",value_parser=clap::value_parser!(u32).range(1..=4096))]
         tokens: u32,
@@ -74,7 +87,7 @@ enum Task {
     },
     /// Synthesize WAV on CPU (Qwen3-TTS 0.6B by default)
     Tts {
-        #[arg(short,long,default_value="qwen3-tts-0.6b",value_parser=["qwen3-tts-0.6b","qwen3-tts","melo"])]
+        #[arg(short,long,default_value=TTS,value_parser=["qwen3-tts-0.6b","qwen3-tts","melo"])]
         model: String,
         /// Qwen3-TTS sampling seed (default 42)
         #[arg(long)]
@@ -99,6 +112,12 @@ fn input(s: Option<String>) -> Result<String> {
     Ok(text)
 }
 fn runtime(root: &Path, name: &str) -> Command {
+    if name == "ffmpeg"
+        && let Ok(exe) = std::env::current_exe()
+        && exe.with_file_name(name).is_file()
+    {
+        return Command::new(exe.with_file_name(name));
+    }
     let p = root.join("runtime").join(name);
     if p.exists() {
         let mut cmd = Command::new(&p);
@@ -123,6 +142,50 @@ fn files(root: &Path, m: &str) -> Result<Vec<PathBuf>> {
     store::ready(&root.join("models").join(m), m)
         .with_context(|| format!("{m} ({size:.1} MiB) 尚未就绪，使用 whobot-ai models pull {m}"))
 }
+fn setup(mode: &str, dry_run: bool) -> Result<()> {
+    let models: &[&str] = match mode {
+        "minimal" | "phone" => &[],
+        "standard" => &[ASR, LLM, TTS],
+        "full" => &[ASR, LLM, TTS, service::EMB],
+        "asr" => &[ASR],
+        "llm" => &[LLM],
+        "tts" => &[TTS],
+        "embed" => &[service::EMB],
+        "melo" => &["melo"],
+        _ => anyhow::bail!("未知安装模式"),
+    };
+    let catalog = store::catalog();
+    let bytes: u64 = models.iter().flat_map(|m| &catalog[*m]).map(|f| f.1).sum();
+    println!(
+        "{mode} · 模型总量 {:.1} MiB · {}",
+        bytes as f64 / 1048576.,
+        models.join(", ")
+    );
+    if !dry_run {
+        if !models.is_empty() {
+            store::home()?;
+        }
+        manage_install(mode)?;
+        for m in models {
+            store::manage("pull", Some(m.to_string()), false, false)?;
+        }
+    }
+    Ok(())
+}
+fn manage_install(mode: &str) -> Result<()> {
+    let exe = std::env::current_exe()?;
+    let dir = exe.parent().context("找不到安装目录")?;
+    let script = dir.join("scripts/setup.sh");
+    ensure!(
+        dir.join(".whobot-managed").is_file() && script.is_file(),
+        "此操作仅适用于一键安装版，源码构建请参考 README"
+    );
+    ensure!(
+        Command::new("sh").arg(script).arg(mode).status()?.success(),
+        "安装管理操作未完成"
+    );
+    Ok(())
+}
 fn main() -> Result<()> {
     // SAFETY: restore standard Unix pipeline behavior before starting any threads.
     #[cfg(unix)]
@@ -138,6 +201,11 @@ fn main() -> Result<()> {
         })
         .to_string();
     match args.cmd {
+        Task::Setup { mode, dry_run } => {
+            ensure!(dry_run || !args.offline, "--offline 禁止安装组件");
+            setup(&mode, dry_run)?;
+        }
+        Task::Uninstall => manage_install("uninstall")?,
         Task::Phone(opt) => phone::run(opt)?,
         Task::Bench(opt) => bench::run(opt, &threads)?,
         Task::Serve { port } => service::http(port, &threads)?,
