@@ -54,12 +54,12 @@ pub fn run(opts: Options, threads: &str) -> Result<()> {
             .stdout(Stdio::null());
         let start = Instant::now();
         let status = c.status()?;
-        times.push(start.elapsed().as_millis());
+        times.push(start.elapsed().as_micros() as f64 / 1000.0);
         ensure!(status.success(), "基准测试失败");
     }
-    times.sort_unstable();
+    times.sort_unstable_by(f64::total_cmp);
     let n = times.len();
-    let median = (times[n / 2] + times[(n - 1) / 2]) as f64 / 2.;
+    let median = (times[n / 2] + times[(n - 1) / 2]) / 2.;
     println!(
         "{}",
         serde_json::json!({"task":task,"model":opts.model,"threads":threads.parse::<u32>()?,"runs":n,"median_ms":median,"max_ms":times[n-1],"times_ms":times})
