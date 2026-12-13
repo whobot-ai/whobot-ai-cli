@@ -1,5 +1,6 @@
 mod bench;
 mod download;
+mod install;
 mod phone;
 mod service;
 mod store;
@@ -15,7 +16,16 @@ const ASR: &str = "sensevoice";
 const LLM: &str = "qwen3";
 const TTS: &str = "qwen3-tts-0.6b";
 #[derive(Parser)]
-#[command(version, about = "WhoBot AI · local CPU tools")]
+#[command(
+    version,
+    about = "WhoBot AI · 本地语音、对话与号码工具",
+    after_help = "快速开始
+  whobot-ai phone 13800138000
+  whobot-ai asr meeting.wav
+  whobot-ai llm '你好'
+  whobot-ai tts '欢迎使用语音助手。' -o hello.wav
+  whobot-ai setup full --dry-run"
+)]
 struct Cli {
     #[command(subcommand)]
     cmd: Task,
@@ -28,14 +38,16 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Task {
-    /// Install a preset or add one capability and its default model
+    /// 安装 minimal、standard、full、单项功能或指定模型及其运行时
     Setup {
-        #[arg(default_value="minimal",value_parser=["minimal","standard","full","phone","asr","llm","tts","embed","melo"])]
+        #[arg(default_value = "minimal", value_name = "MODE_OR_MODEL")]
         mode: String,
         /// Print the model plan without downloading or installing
         #[arg(long)]
         dry_run: bool,
     },
+    /// 更新一键安装版，保留已有模型
+    Update,
     /// Remove the managed CLI, preserving models and runtime data
     Uninstall,
     /// Offline number lookup
@@ -142,50 +154,6 @@ fn files(root: &Path, m: &str) -> Result<Vec<PathBuf>> {
     store::ready(&root.join("models").join(m), m)
         .with_context(|| format!("{m} ({size:.1} MiB) 尚未就绪，使用 whobot-ai models pull {m}"))
 }
-fn setup(mode: &str, dry_run: bool) -> Result<()> {
-    let models: &[&str] = match mode {
-        "minimal" | "phone" => &[],
-        "standard" => &[ASR, LLM, TTS],
-        "full" => &[ASR, LLM, TTS, service::EMB],
-        "asr" => &[ASR],
-        "llm" => &[LLM],
-        "tts" => &[TTS],
-        "embed" => &[service::EMB],
-        "melo" => &["melo"],
-        _ => anyhow::bail!("未知安装模式"),
-    };
-    let catalog = store::catalog();
-    let bytes: u64 = models.iter().flat_map(|m| &catalog[*m]).map(|f| f.1).sum();
-    println!(
-        "{mode} · 模型总量 {:.1} MiB · {}",
-        bytes as f64 / 1048576.,
-        models.join(", ")
-    );
-    if !dry_run {
-        if !models.is_empty() {
-            store::home()?;
-        }
-        manage_install(mode)?;
-        for m in models {
-            store::manage("pull", Some(m.to_string()), false, false)?;
-        }
-    }
-    Ok(())
-}
-fn manage_install(mode: &str) -> Result<()> {
-    let exe = std::env::current_exe()?;
-    let dir = exe.parent().context("找不到安装目录")?;
-    let script = dir.join("scripts/setup.sh");
-    ensure!(
-        dir.join(".whobot-managed").is_file() && script.is_file(),
-        "此操作仅适用于一键安装版，源码构建请参考 README"
-    );
-    ensure!(
-        Command::new("sh").arg(script).arg(mode).status()?.success(),
-        "安装管理操作未完成"
-    );
-    Ok(())
-}
 fn main() -> Result<()> {
     // SAFETY: restore standard Unix pipeline behavior before starting any threads.
     #[cfg(unix)]
@@ -203,17 +171,25 @@ fn main() -> Result<()> {
     match args.cmd {
         Task::Setup { mode, dry_run } => {
             ensure!(dry_run || !args.offline, "--offline 禁止安装组件");
-            setup(&mode, dry_run)?;
+            install::setup(&mode, dry_run)?;
         }
-        Task::Uninstall => manage_install("uninstall")?,
+        Task::Update => {
+            ensure!(!args.offline, "--offline 禁止更新");
+            install::manage_install("update")?;
+        }
+        Task::Uninstall => install::manage_install("uninstall")?,
         Task::Phone(opt) => phone::run(opt)?,
         Task::Bench(opt) => bench::run(opt, &threads)?,
         Task::Serve { port } => service::http(port, &threads)?,
         Task::Mcp => service::mcp(&threads)?,
-        Task::Embed { text } => println!(
-            "{}",
-            service::embed(&serde_json::Value::String(input(text)?), &threads)?
-        ),
+        Task::Embed { text } => {
+            let text = input(text)?;
+            install::prepare(&store::home()?, service::EMB, args.offline)?;
+            println!(
+                "{}",
+                service::embed(&serde_json::Value::String(text), &threads)?
+            );
+        }
         Task::Models {
             action,
             name,
@@ -268,6 +244,7 @@ fn main() -> Result<()> {
                 "--hotword 仅限 funasr"
             );
             let root = store::home()?;
+            install::prepare(&root, &model, args.offline)?;
             files(&root, &model)?;
             let mut cmd = Command::new(std::env::current_exe()?.with_file_name("whobot-asr"));
             cmd.arg(root.join("models").join(&model))
@@ -303,6 +280,7 @@ fn main() -> Result<()> {
             perf,
         } => {
             let root = store::home()?;
+            install::prepare(&root, &model, args.offline)?;
             let paths = files(&root, &model)?;
             let chat =
                 text.as_deref() == Some("chat") || (text.is_none() && io::stdin().is_terminal());
@@ -404,9 +382,10 @@ fn main() -> Result<()> {
             language,
         } => {
             let root = store::home()?;
-            let paths = files(&root, &model)?;
             let text = input(text)?;
             ensure!(!output.exists() && !output.is_symlink(), "输出文件已存在");
+            install::prepare(&root, &model, args.offline)?;
+            let paths = files(&root, &model)?;
             let ok = if model == "melo" {
                 ensure!(seed.is_none(), "--seed 仅限 Qwen3-TTS");
                 ensure!(matches!(language.as_str(), "zh" | "en"), "Melo 支持 zh/en");

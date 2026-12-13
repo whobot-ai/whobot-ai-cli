@@ -1,0 +1,11 @@
+#!/bin/sh
+# Always use the installer from the latest stable WhoBot AI release.
+set -eu
+bootstrap() {
+    script=$(mktemp)
+    trap 'rm -f "$script"' EXIT
+    curl --proto '=https' -fsSL --retry 2 --connect-timeout 10 \
+      https://github.com/whobot-ai/whobot-ai-cli/releases/latest/download/install.sh -o "$script"
+    sh "$script" "$@"
+}
+bootstrap "$@"

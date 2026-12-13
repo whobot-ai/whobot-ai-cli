@@ -21,7 +21,7 @@ for tool in $tools; do
  # A standard installation already supplies every shared library for embedding.
  if [ "$tool" = llama-embedding ] && [ -f "$engine" ] && [ ! -e "$root/runtime/$tool" ] &&
     "$root/runtime/llama-completion" --version 2>&1 | grep -q 'build 13171'; then
-  echo "$engine_sha  $engine" | sha256sum -c -
+  echo "$engine_sha  $engine" | sha256sum --quiet -c -
   cp "$engine" "$root/runtime/$tool"
  fi
  "$root/runtime/$tool" --version 2>&1 | grep -q 'build 13171' || ready=no
@@ -31,18 +31,18 @@ if [ "$ready" = yes ]; then exit 0; fi
 tmp=$(mktemp -d "$root/download.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 curl --proto '=https' -fsSL --retry 2 https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-x64.tar.gz -o "$tmp/archive"
-echo "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b  $tmp/archive" | sha256sum -c -
+echo "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b  $tmp/archive" | sha256sum --quiet -c -
 tar xzf "$tmp/archive" --strip-components=1 -C "$tmp"
 if [ "$1" = embed ] || [ "$1" = full ]; then
  if [ -f "$engine" ]; then
-  echo "$engine_sha  $engine" | sha256sum -c -
+  echo "$engine_sha  $engine" | sha256sum --quiet -c -
   cp "$engine" "$tmp/llama-embedding"
  else
   mkdir "$tmp/source"
   (
    cd "$tmp/source"
    curl -fsSL --proto '=https' --retry 2 https://codeload.github.com/ggml-org/llama.cpp/tar.gz/refs/tags/b13171 -o src.tar.gz
-   echo '87436fb8d5c089eb4949cb6cc5374108dfb30617b9f57cf4f886295cc4133499  src.tar.gz' | sha256sum -c -
+   echo '87436fb8d5c089eb4949cb6cc5374108dfb30617b9f57cf4f886295cc4133499  src.tar.gz' | sha256sum --quiet -c -
    tar xzf src.tar.gz --strip-components=1
    g++ -O2 -std=c++17 -Icommon -Iinclude -Iggml/include -Ivendor -Itools/mtmd examples/embedding/embedding.cpp -L.. -Wl,-rpath,'$ORIGIN' -lllama-common -lllama -lggml -lggml-base -pthread -o ../llama-embedding
   )
@@ -59,7 +59,7 @@ done
 if [ "$1" = tts ] || [ "$1" = standard ] || [ "$1" = full ]; then
  cpu="$(dirname "$0")/tts-cpu/libmtmd.so.1"
  if [ -f "$cpu" ]; then
-  echo "36ae732a1587d76cee54b883341472c9a211a160d171bc269beaffd27485f92a  $cpu" | sha256sum -c -
+  echo "36ae732a1587d76cee54b883341472c9a211a160d171bc269beaffd27485f92a  $cpu" | sha256sum --quiet -c -
   mkdir -p "$root/runtime/tts-cpu"
   cp "$cpu" "$tmp/libmtmd-cpu"
   mv "$tmp/libmtmd-cpu" "$root/runtime/tts-cpu/libmtmd.so.1"
