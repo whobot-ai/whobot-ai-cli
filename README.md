@@ -1,0 +1,102 @@
+# WhoBot AI CLI
+
+Local speech, language and phone tools for Linux. A Rust CLI with optional CPU inference, a loopback HTTP API and an MCP stdio server.
+
+[WhoBot](https://www.whobot.com/) 提供的本地命令行工具。可以整理手机号名单、转写录音、合成语音、对话和生成文本向量。安装主程序不下载模型。按需安装运行时和权重，推理在本机完成，不要求注册或使用 GPU。
+
+## 快速开始
+
+已验证 Debian 12 x86_64 和 Rust 1.98。请使用较新的 stable Rust、C++ 工具链、curl、tar、sha256sum。预编译运行时依赖 glibc、libstdc++、OpenSSL 3 和 libgomp。转写另需系统 FFmpeg。Python 仅用于可选测试。
+
+```sh
+git clone https://github.com/whobot-ai/whobot-ai-cli.git
+cd whobot-ai-cli
+cargo build --release --locked --bin whobot-ai
+export PATH="$PWD/target/release:$PATH"
+whobot-ai --help
+whobot-ai phone '+44 20 7946 0958' --json
+whobot-ai models list --disk
+```
+
+只安装需要的部分。以下命令均在仓库根目录执行。
+
+| 功能 | 运行时 | 默认模型或数据 |
+|---|---|---|
+| 中国大陆号码归属地 | 内置 | `scripts/phone-data.sh` |
+| 文件转写 | `cargo build --release --locked --features sherpa-onnx --bin whobot-asr` | `whobot-ai models pull sensevoice` |
+| 本地对话 | `scripts/runtime.sh llm` | `whobot-ai models pull qwen3` |
+| 语音合成 | `scripts/runtime.sh tts` | `whobot-ai models pull qwen3-tts-0.6b` |
+| 文本向量 | `scripts/runtime.sh embed`，需 g++ | `whobot-ai models pull qwen3-embedding` |
+
+## 手机号与 CSV
+
+```sh
+scripts/phone-data.sh
+whobot-ai phone 13800138000
+whobot-ai phone '020 7946 0958' --region GB --json
+printf 'name,phone\nAlice,13800138000\nBob,+86 13800138000\n' > demo.csv
+whobot-ai phone batch demo.csv --json
+whobot-ai phone validate demo.csv -o checked.csv
+whobot-ai phone normalize demo.csv
+whobot-ai phone dedup demo.csv
+whobot-ai phone stats demo.csv
+whobot-ai phone mask demo.csv --column phone
+cat demo.csv | whobot-ai phone mask -
+```
+
+- 输入 UTF-8 CSV，首行为表头。支持 phone、mobile、tel、手机号等。遇到多列候选时用 --column 明确指定。默认输出 CSV，--json 输出每行一个 JSON 对象。-o 不覆盖已有文件。
+- batch 补充国家、号码类型、归属地与号段运营商。validate 添加 valid 和 e164 两列。normalize 还会把有效号码替换为国际格式。dedup 按国际格式去重，保留第一行及所有无效行。stats 按地区与号段运营商计数。mask 仅遮盖选定列，无效号码整格遮盖，其他列保持原样。
+- 默认地区 CN。号码库为 phone.dat 2312 版，支持 WHOBOT_PHONE_DB 指定文件。号段资料可能过时，无法反映携号转网后的实际运营商。国际号码提供国家或地区、区号和类型。手机号语法有效不表示实际在网。
+
+## 本地语音与对话
+
+```sh
+whobot-ai asr meeting.mp3 -o meeting.txt
+whobot-ai --offline asr video.mp4 -t 2
+whobot-ai models pull funasr
+whobot-ai asr interview.wav -m funasr --hotword 明鉴
+whobot-ai llm '一句话解释量化' -n 80
+whobot-ai llm chat
+whobot-ai asr meeting.wav | whobot-ai llm --prompt '列出三条行动项'
+whobot-ai tts '你好，欢迎使用语音助手。' -o hello.wav
+whobot-ai embed '北京欢迎你'
+```
+
+ASR 默认 SenseVoice，另支持 funasr、whisper（Tiny）、cohere-nano、cohere。用 --language en 指定英文。音频在低能量位置分块，跨块可能丢字，输出纯文本。对话默认 Qwen3 0.6B Q4，qwen3-1.7b 为可选权重。使用 /exit 退出，多轮历史仅在内存里，每轮重新启动推理。上下文为 4096 token，长文本需分段。--perf 可输出原生计时。
+
+TTS 默认 Qwen3-TTS 0.6B Base，输出 24 kHz WAV。若需优化 CPU 占用，安装 CMake、make、g++ 和 patch 后执行 `scripts/build-tts-cpu.sh`，该步骤只重建音频库。--seed 默认 42。音色由 Base 模型生成，未提供固定音色选择。为兼容旧版，`-m qwen3-tts` 仍为 1.7B Base。低内存电脑也可以复用 whobot-asr 组件，运行 `whobot-ai models pull melo` 后使用 `whobot-ai tts -m melo '你好'`。
+
+## HTTP 和 MCP
+
+```sh
+whobot-ai serve --port 8080
+```
+
+服务只监听 127.0.0.1，串行执行任务，退出即停。设置 WHOBOT_API_KEY 后要求 Bearer 密钥。使用 MCP 的客户端可将启动命令设为 whobot-ai 的绝对路径，参数为 `["mcp"]`。两种接口均不会自动下载模型。详见 [HTTP 请求和 MCP 配置](API.md)。
+
+## 下载、磁盘与性能
+
+```sh
+whobot-ai doctor
+whobot-ai models list --disk
+whobot-ai models verify sensevoice
+whobot-ai models clean sensevoice --dry-run
+whobot-ai models rm sensevoice --dry-run
+whobot-ai bench asr meeting.wav --runs 3
+whobot-ai bench tts --runs 3
+```
+
+- 模型默认放在 ~/.local/share/whobot-ai。WHOBOT_AI_HOME 可指定已存在的绝对目录，外接盘还可用 WHOBOT_AI_MOUNT 指定挂载点，挂载检查失败时停止操作。请勿跨主机同时写同一模型目录。
+- pull 在当前电脑并发探测 Hugging Face 和 ModelScope 同名仓库，比较最大缺失文件前 512 KiB 的下载耗时。优先使用较快的可用源，失败时切换。部分模型仅一个源可用。支持断点续传，SHA-256 校验通过后才发布文件。已完整且通过校验的权重不会重复下载。--offline 禁止 pull。
+- clean 删除指定模型的下载分片，rm 同时删除其权重。去掉 --dry-run 才执行。普通推理只检查大小，怀疑损坏时请执行 verify。
+- bench 在新进程重复运行，报告端到端耗时，包含加载。默认最多使用四个推理线程。具体测量条件和已知限制见 [性能报告](BENCHMARK.md)。
+
+## 开发与许可
+
+```sh
+cargo fmt --check
+cargo test --locked --release --features sherpa-onnx
+cargo clippy --locked --release --features sherpa-onnx --all-targets -- -D warnings
+```
+
+代码采用 [Apache-2.0](LICENSE)。模型、号码库和原生依赖各自授权，见 [第三方说明](THIRD_PARTY.md)。仓库不含权重、录音、客户名单或号码数据库。

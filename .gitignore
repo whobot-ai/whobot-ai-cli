@@ -1,0 +1,16 @@
+/target
+.venv/
+*.part
+data/
+/PLAN.md
+.env*
+*.dat
+*.onnx
+*.gguf
+*.safetensors
+*.wav
+*.csv
+*.log
+__pycache__/
+scripts/tts-cpu/
+scripts/embed-cpu/
